@@ -85,6 +85,7 @@ input[type=text]:focus{outline:0;border-color:var(--blue)}
 .foot .msg{margin-bottom:12px}.foot.good h3{color:var(--ok)}.foot.bad h3{color:var(--red)}
 .hit{color:var(--ok)}.miss{color:var(--red);text-decoration:underline dotted}
 .res{text-align:center;justify-items:center}.res .t{width:150px;height:150px;border-radius:18px;overflow:hidden;box-shadow:0 0 0 6px var(--sun)}
+.nin{position:relative;width:min(62vw,250px,30vh)}.nin>div{border-radius:22px;overflow:hidden;background:#2f6fd8;box-shadow:0 0 0 6px var(--sun)}.nin svg{display:block;width:100%;height:auto;aspect-ratio:1}.nin i{position:absolute;right:-22px;bottom:-14px;width:68px;height:68px;border-radius:12px;overflow:hidden;box-shadow:0 0 0 5px var(--bg)}
 
 /* Geschichte */
 .cover{background:var(--c);color:#fff;border-radius:18px;overflow:hidden}.cover .strip{display:grid;grid-template-columns:repeat(6,1fr);gap:2px;padding-bottom:2px}

@@ -15,7 +15,7 @@ function merge(a, b) {
   o.unlock = Math.max(a.unlock || 1, b.unlock || 1);
   o.done = maxMap(a.done, b.done);
   o.stories = maxMap(a.stories, b.stories);
-  o.seen = maxMap(a.seen, b.seen); // tour, b2, ende
+  o.seen = maxMap(a.seen, b.seen); // tour, b2, ende, n0 bis n14 und nz (NinOtto)
   for (const d of new Set([...Object.keys(a.days || {}), ...Object.keys(b.days || {})])) o.days[d] = maxMap(a.days?.[d], b.days?.[d]);
   o.srs = { ...(a.srs || {}) };
   for (const k in b.srs || {}) if (!o.srs[k] || b.srs[k][2] > o.srs[k][2]) o.srs[k] = b.srs[k];

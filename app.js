@@ -118,6 +118,16 @@ function next() {
   scrollTo(0, 0); draw(); auto();
 }
 function setLevel(l) { Object.assign(st.S, { start: l, unlock: Math.max(st.S.unlock, l), set: Date.now() }); st.save(); }
+// NinOtto: zufällig unter den Bildern, die bisher am seltensten kamen. So taucht jedes gleich oft auf, bevor eines wiederkommt.
+// Zähler n0 bis n14 und nz (Anzahl mal 15 plus letztes Bild) liegen in "seen" und wachsen nur, das verträgt der Abgleich zwischen Geräten.
+const LOB = [["¡Bravo!", "Ich freu mich mit dir."], ["¡Muy bien!", "Ich wusste, dass du das kannst."], ["¡Genial!", "Dranbleiben lohnt sich, das merkst du gerade."], ["¡Así se hace!", "Genau so macht man das."], ["¡Olé!", "Du wirst jedes Mal ein bisschen sicherer."], ["¡Sigue así!", "Mach genau so weiter."], ["¡Enhorabuena!", "Heute hast du etwas nur für dich getan."], ["¡Vamos!", "Schritt für Schritt kommst du ans Ziel."], ["¡Buen trabajo!", "Fehler gehören dazu, du bleibst dran."], ["¡Fantástico!", "Beim nächsten Mal tauchen wir wieder zusammen ab."], ["¡Qué crack!", "Ich klatsche mit beiden Pfoten."], ["¡Chócala!", "Das heißt: Schlag ein!"], ["¡Estupendo!", "Das nimmt dir keiner mehr."], ["¡Qué bien!", "Auf dich ist Verlass."], ["¡Dale!", "Ich bin beim nächsten Training wieder dabei."]];
+function otter() {
+  const s = st.S.seen, N = NINOTTO.length, cnt = i => s["n" + i] || 0, last = s.nz ? s.nz % N : -1;
+  const min = Math.min(...NINOTTO.map((_, i) => cnt(i))), pool = NINOTTO.map((_, i) => i).filter(i => cnt(i) === min && i !== last);
+  const all = pool.length ? pool : NINOTTO.map((_, i) => i).filter(i => i !== last), i = all[Math.floor(Math.random() * all.length)];
+  ses.nin = i; ses.lob = Math.floor(Math.random() * LOB.length); ses.neu = !s.nz;
+  s["n" + i] = cnt(i) + 1; s.nz = (Math.floor((s.nz || 0) / N) + 1) * N + i;
+}
 function finish() {
   const acc = ses.n ? Math.round(ses.right / ses.n * 100) : 100; ses.phase = "end"; ses.acc = acc; ses.bonus = 0;
   if (ses.kind === "lesson") {
@@ -130,6 +140,7 @@ function finish() {
   if (ses.kind === "speak" && !st.day().h) st.addDay("h", 2);
   if (ses.kind === "story") { if (st.S.stories[ses.id] === undefined) award(15); st.S.stories[ses.id] = Math.max(st.S.stories[ses.id] || 0, acc); if (!st.day().h) st.addDay("h", 1); }
   if (ses.kind === "test") { ses.pass = acc >= 75; if (ses.pass) setLevel(Math.max(startLv(), +ses.id)); }
+  if (ses.kind !== "test") otter();
   ses.bonus = checkPlan(); st.save();
 }
 
@@ -190,6 +201,7 @@ const TOUR = [
   () => [martin(), "¡Hola, che! Ich bin Martin", "Ich komme aus Buenos Aires in Argentinien und begleite dich beim Spanischlernen. Hier lernst du das Spanisch aus Spanien, das versteht man überall. Wie wir in Argentinien reden, zeige ich dir später."],
   () => [`<div class="duo">${martin()}${lisa()}</div>`, "Das ist meine Freundin Lisa", "Lisa ist eine deutsche Kartoffel. Sie passt auf, dass du es nicht übertreibst, und findet Fehler völlig in Ordnung."],
   () => [martin(), "15 bis 20 Minuten am Tag", "Dein Tagesplan hat drei Teile. Mehr brauchst du nicht.", `<ol class="plan">${[["Wiederholen", "Wörter, die du sonst vergisst"], ["Neue Lektion", "Lesen, hören, schreiben und sprechen"], ["Geschichte oder Nachsprechen", "Zum Zuhören und lauten Mitreden"]].map((x, i) => `<li><i>${i + 1}</i><span><b>${x[0]}</b><span class="sm mut">${x[1]}</span></span></li>`).join("")}</ol>`],
+  () => [ninotto(7), "Und das ist NinOtto", "NinOtto ist angelehnt an Nina, die Erfinderin dieser App. Im wahren Leben unterstützt sie ihre Freunde, und das macht er hier auch: Nach jeder geschafften Lektion, Wiederholung, Geschichte oder Sprechübung taucht der Otter auf, gratuliert dir und motiviert dich ein bisschen."],
   () => [`<div class="demo">${LV.map((_, i) => tile(i, 0)).join("")}</div>`, "Jede Lektion bemalt eine Kachel", "Du startest bei deinem Niveau und arbeitest dich bis C2 vor. Mit jeder Lektion wird dein Fliesenbild bunter."],
   () => [lisa(), "Zusammen macht es mehr Spaß", "Für jede richtige Antwort gibt es Punkte. Unter „Freunde“ siehst du, wie fleißig die anderen sind, und kannst sie anfeuern. ¡Dale, vamos!"]
 ];
@@ -243,7 +255,7 @@ function vEnd() {
   if (ses.kind === "place") return vPlaced();
   const k = ses.kind, l = +String(ses.id || 1)[0] - 1;
   const t = k === "lesson" ? ses.fresh ? "Neue Kachel bemalt" : "Lektion aufgefrischt" : k === "story" ? "Geschichte gehört" : k === "test" ? ses.pass ? `${partName(ses.id)} ist frei` : "Noch nicht ganz" : k === "review" ? "Alles wiederholt" : "Schön gesprochen";
-  return `<div class="ses"><div class="col ex res" style="justify-content:center;align-items:center"><div class="t ${k === "test" && !ses.pass ? "" : "pop"}">${tile(k === "test" ? ses.id - 1 : l, k === "lesson" ? ses.id[2] - 1 : 0)}</div><h1>${t}</h1>${k === "test" ? `<p>${ses.right} von ${ses.n} richtig. ${ses.pass ? "Du kannst direkt dort einsteigen." : "Ab 9 richtigen Antworten wird das Level frei. Versuch es gern noch einmal."}</p>` : ""}<div class="stats" style="width:100%;margin:0;border-top:1px solid var(--line)"><div><b>${fmt(ses.pts)}</b><span>Punkte</span></div><div><b>${ses.acc} %</b><span>richtig</span></div><div><b>${st.streakOf(st.S.days)}</b><span>Tage in Folge</span></div></div>${ses.bonus ? `<p class="note sun" style="width:100%"><b>Tagesplan komplett.</b> ${ses.bonus} Bonuspunkte für dich.</p>` : ""}</div><div class="foot"><div class="col"><button class="btn" data-a="close">Fertig</button></div></div></div>`;
+  return `<div class="ses"><div class="col ex res" style="justify-content:center;align-items:center">${ses.nin >= 0 ? `<div class="nin pop"><div>${ninotto(ses.nin)}</div>${k === "lesson" ? `<i>${tile(l, ses.id[2] - 1)}</i>` : ""}</div>` : `<div class="t ${k === "test" && !ses.pass ? "" : "pop"}">${tile(k === "test" ? ses.id - 1 : l, k === "lesson" ? ses.id[2] - 1 : 0)}</div>`}<h1>${t}</h1>${ses.nin >= 0 ? `<p><b>NinOtto:</b> ${LOB[ses.lob][0]} Wieder ein Training geschafft. ${LOB[ses.lob][1]}</p>${ses.neu ? `<p class="sm mut">NinOtto ist angelehnt an Nina, die Erfinderin der App. Nach jedem Training motiviert er dich ein bisschen.</p>` : ""}` : ""}${k === "test" ? `<p>${ses.right} von ${ses.n} richtig. ${ses.pass ? "Du kannst direkt dort einsteigen." : "Ab 9 richtigen Antworten wird das Level frei. Versuch es gern noch einmal."}</p>` : ""}<div class="stats" style="width:100%;margin:0;border-top:1px solid var(--line)"><div><b>${fmt(ses.pts)}</b><span>Punkte</span></div><div><b>${ses.acc} %</b><span>richtig</span></div><div><b>${st.streakOf(st.S.days)}</b><span>Tage in Folge</span></div></div>${ses.bonus ? `<p class="note sun" style="width:100%"><b>Tagesplan komplett.</b> ${ses.bonus} Bonuspunkte für dich.</p>` : ""}</div><div class="foot"><div class="col"><button class="btn" data-a="close">Fertig</button></div></div></div>`;
 }
 function vSes() {
   if (ses.phase === "end") return vEnd();
