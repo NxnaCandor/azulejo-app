@@ -1,7 +1,8 @@
 // Vorlesen, Spracherkennung und Antwortvergleich.
 {
 const synth = window.speechSynthesis, N = window.AzulejoNative?.ios ? window.AzulejoNative : null; // N nur in der iPhone-App
-let voice = null, tts = null, run = 0, keep = null;
+let voice = null, tts = null, run = 0, keep = null, audio = null;
+const blobs = {}; // geladene Hörgeschichten: Adresse -> Blob-Adresse
 const pick = () => {
   const v = (synth?.getVoices?.() || []).filter(x => /^es/i.test(x.lang));
   voice = v.find(x => /premium|enhanced|siri/i.test(x.name) && /ES$/i.test(x.lang)) || v.find(x => /ES$/i.test(x.lang)) || v[0] || null;
@@ -12,17 +13,39 @@ window.claude?.use?.("tts").then(t => tts = t).catch(() => {});
 const plain = s => s.split("|")[0].replace(/[*«»]/g, "");
 const Speech = window.Speech = {
   plain,
-  stop() { run++; if (N) N.stop(); else try { synth?.cancel(); } catch {} try { tts?.stop(); } catch {} },
+  stop() { run++; if (N) N.stop(); else try { synth?.cancel(); } catch {} try { tts?.stop(); } catch {} audio?.pause(); },
+  // Vertonte Geschichte vorab laden, damit sie beim Tippen sofort startet
+  load(url) { return blobs[url] ? Promise.resolve() : fetch(url).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => { for (const k in blobs) if (!audio || audio.src !== blobs[k]) { URL.revokeObjectURL(blobs[k]); delete blobs[k]; } blobs[url] = URL.createObjectURL(b.type.startsWith("audio") ? b : new Blob([b], { type: "audio/mpeg" })); }).catch(() => {}); },
+  tempo(rate) { if (audio) audio.playbackRate = audio.defaultPlaybackRate = rate; },
+  // Spielt den Ausschnitt from bis to (Sekunden). Löst mit true auf, wenn er zu Ende ist; false, wenn abgebrochen oder nicht möglich.
+  play(url, from, to, rate, tick) {
+    Speech.stop(); const id = run, a = audio ||= new Audio(), src = blobs[url] || new URL(url, document.baseURI).href;
+    if (a.src !== src) { a.src = src; a.preload = "auto"; }
+    a.preservesPitch = a.webkitPreservesPitch = true; Speech.tempo(rate);
+    return new Promise(res => {
+      let sought = false, last = -1, moved = Date.now();
+      const end = ok => { clearInterval(t); a.onerror = a.onloadedmetadata = null; if (id === run) a.pause(); res(ok && id === run); };
+      const seek = () => { if (sought || a.readyState < 1) return; sought = true; a.currentTime = from; a.muted = false; Speech.tempo(rate); };
+      const t = setInterval(() => {
+        if (id !== run) return end(false);
+        seek(); const c = a.currentTime;
+        if (c !== last) { last = c; moved = Date.now(); } else if (Date.now() - moved > 8000) return end(false);
+        if (sought && !a.seeking && c >= from - .3) { if (c >= to || a.ended) return end(true); tick?.(c); }
+      }, 60);
+      a.onerror = () => end(false); a.onloadedmetadata = seek; a.muted = true; seek();
+      a.play()?.catch(() => end(false));
+    });
+  },
   // Löst mit true auf, wenn fertig gesprochen; false, wenn abgebrochen oder nicht möglich.
-  say(text, rate = .9) {
+  say(text, rate = .9, pitch = 1) {
     Speech.stop(); const id = run; text = plain(text);
-    if (N) return N.speak(text, rate).then(ok => ok && id === run);
+    if (N) return N.speak(text, rate, pitch).then(ok => ok && id === run);
     if (!voice) pick();
     if (!voice && tts) return tts.speak(text, { rate: Math.max(.7, rate), language: "es" }).then(() => id === run, () => false);
     if (!synth) return Promise.resolve(false);
     return new Promise(res => {
       const u = keep = new SpeechSynthesisUtterance(text);
-      u.lang = voice?.lang || "es-ES"; if (voice) u.voice = voice; u.rate = rate;
+      u.lang = voice?.lang || "es-ES"; if (voice) u.voice = voice; u.rate = rate; u.pitch = pitch;
       const end = ok => { clearTimeout(t); res(ok && id === run); };
       const t = setTimeout(() => end(true), 3000 + text.length * 130 / rate);
       u.onend = () => end(true); u.onerror = () => end(false);

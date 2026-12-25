@@ -90,11 +90,12 @@ function start(kind, id) {
     q = LV[id[0] - 1].stories[id[2] - 1].q.map(([t, o]) => ({ k: "q", t, opts: shuf(o), a: o[0] }));
   }
   ses = { kind, id, q, i: 0, right: 0, n: 0, pts: 0, total: q.length, phase: kind === "story" ? "hear" : "q", text: false, trans: false, slow: false, cur: -1, u: {} };
+  if (kind === "story" && ton()) Speech.load(ton().f);
   scrollTo(0, 0); draw(); auto();
 }
 const cur = () => ses?.q[ses.i];
 const rate = () => { const l = ses?.id ? +String(ses.id)[0] : 1; return LV[Math.min(LV.length, Math.max(1, l)) - 1].rate; };
-const say = (t, r) => { speaking = Date.now(); return Speech.say(t, r ?? rate()).then(x => { speaking = 0; return x; }); };
+const say = (t, r, p) => { speaking = Date.now(); return Speech.say(t, r ?? rate(), p).then(x => { speaking = 0; return x; }); };
 function auto() { const e = cur(); if (ses?.phase !== "q" || !e) return; if (e.k === "lis") say(word(e.key)[0]); if (e.k === "dict" || e.k === "say") say(e.es); const f = $("[data-focus]"); f?.focus({ preventScroll: true }); }
 
 function result(ok, info = {}) { // ok: true | false | "half" (Selbsteinschätzung)
@@ -181,7 +182,7 @@ function vFreunde() {
   ${st.owner ? `<p class="note sm">Lade Freunde per E-Mail ein und gib ihnen Bearbeitungsrechte, sonst können ihre Punkte nicht gespeichert werden. Sie brauchen ein Claude-Konto. Wer bearbeiten darf, kann auch die App selbst ändern: lade nur Leute ein, denen du vertraust.</p>` : ""}
   ${!S.share ? `<p class="note sm">Deine Punkte sind für andere ausgeblendet. Du kannst das unten ändern.</p>` : ""}${modeNote()}
   <details><summary>So gibt es Punkte</summary><table>${[["Auswählen, Zuordnen", 5], ["Satz bauen, Lücke füllen", 8], ["Schreiben, Diktat, Sprechen", 10], ["Lektion geschafft", 20], ["Lektion ohne Fehler", "+15"], ["Neue Geschichte gehört", 15], ["Tagesplan komplett", "30 bis 50"]].map(r => `<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join("")}</table><p class="sm mut" style="margin-top:10px">Ist dein Plan fertig und du hast 20 Minuten gelernt, gibt es an dem Tag keine weiteren Punkte. So bleibt es für alle fair. Ein einzelner Pausentag pro Woche unterbricht deine Serie nicht.</p></details>
-  <details id="set" ${settings ? "open" : ""}><summary>Einstellungen</summary><div class="stack">${form(S)}<button class="btn line" data-a="saveset">Speichern</button><button class="link" data-a="show:tour">Martin erklärt die App noch einmal</button>${st.owner ? `<p class="sm mut">Nur für dich als Besitzerkonto: Vorschau der Überraschungen</p><div class="seg"><button class="btn line" data-a="show:foto">Nach B2</button><button class="btn line" data-a="show:pokal">Am Ende</button></div>` : ""}${N ? `${N.privacyUrl ? `<a class="link" href="${esc(N.privacyUrl)}" target="_blank">Datenschutz</a>` : ""}<button class="link" style="color:var(--red)" data-a="wipe">${confirming === "wipe" ? "Alles endgültig löschen? Noch einmal tippen" : "Alle meine Daten löschen"}</button><p class="sm" role="status">${confirming === "wipefail" ? "Das hat nicht geklappt. Prüfe deine Internetverbindung." : ""}</p>` : ""}</div></details></div></div>`;
+  <details id="set" ${settings ? "open" : ""}><summary>Einstellungen</summary><div class="stack">${form(S)}<button class="btn line" data-a="saveset">Speichern</button><button class="link" data-a="show:tour">Martin erklärt die App noch einmal</button><p class="sm mut">Die Stimmen der Geschichten sind am Computer erzeugt: Piper (Sharvard, CC BY 3.0; davefx, CC0; Daniela, CC BY-SA 4.0), Kokoro (Apache 2.0) und Supertonic 2 (OpenRAIL-M).</p>${st.owner ? `<p class="sm mut">Nur für dich als Besitzerkonto: Vorschau der Überraschungen</p><div class="seg"><button class="btn line" data-a="show:foto">Nach B2</button><button class="btn line" data-a="show:pokal">Am Ende</button></div>` : ""}${N ? `${N.privacyUrl ? `<a class="link" href="${esc(N.privacyUrl)}" target="_blank">Datenschutz</a>` : ""}<button class="link" style="color:var(--red)" data-a="wipe">${confirming === "wipe" ? "Alles endgültig löschen? Noch einmal tippen" : "Alle meine Daten löschen"}</button><p class="sm" role="status">${confirming === "wipefail" ? "Das hat nicht geklappt. Prüfe deine Internetverbindung." : ""}</p>` : ""}</div></details></div></div>`;
 }
 const invite = () => !N.configured ? "" : `<section class="note stack"><div><h3>Dein Freundescode</h3><p class="code">${esc(N.code() || "…")}</p></div><button class="btn" data-a="sharecode" ${N.code() ? "" : "disabled"}>Code teilen</button><label class="f">Code von Freunden eingeben<input type="text" id="code" maxlength="12" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="ABCD-2345"></label><button class="btn line" data-a="addfriend">Hinzufügen</button><p class="sm" role="status">${friendMsg}</p></section>`;
 const form = v => `<label class="f">Dein Name in der Freundesliste<input type="text" id="nick" maxlength="24" autocomplete="given-name" value="${esc(v.nick)}"></label><div class="stack" style="gap:6px"><b>Zeit pro Tag</b><div class="seg">${[15, 20].map(g => `<button class="opt ${v.goal === g ? "sel" : ""}" data-a="goal:${g}" aria-pressed="${v.goal === g}">${g} Minuten</button>`).join("")}</div></div><label class="c"><input type="checkbox" id="share" ${v.share ? "checked" : ""}><span>Freunde dürfen meine Punkte, Lernminuten und Serie sehen</span></label>`;
@@ -247,6 +248,7 @@ function vStory() {
   return `<div class="col ex"><section class="cover" style="--c:${COL[a]}"><div class="strip">${[0, 1, 2, 3, 4, 5].map(i => tile(a, i)).join("")}</div><div class="line"><button class="play" style="background:#fff;color:${COL[a]}" data-a="hear" aria-label="${on ? "Stopp" : "Abspielen"}">${on ? IC.stop : IC.play}</button><div><h2 lang="es">${esc(s.t)}</h2><p>${esc(s.de)}</p></div></div></section>
   <div class="prog" role="progressbar" aria-label="Fortschritt der Geschichte" aria-valuenow="${ses.cur + 1}" aria-valuemax="${s.l.length}"><i style="width:${(ses.cur + 1) / s.l.length * 100}%"></i></div>
   <div class="tog">${[["text", "Text"], ["trans", "Übersetzung"], ["slow", "Langsam"]].map(([k, t]) => `<button data-a="tog:${k}" aria-pressed="${ses[k]}">${t}</button>`).join("")}</div>
+  <p class="sm mut">Es sprechen: ${s.v.map(x => esc(x[2])).join(", ")} und eine Erzählstimme.</p>
   ${ses.text || ses.trans ? `<div class="tx">${s.l.map((x, i) => `<button class="${ses.cur === i ? "cur" : ""}" data-a="line:${i}">${ses.text ? `<span lang="es">${esc(x[0])}</span>` : ""}${ses.trans ? `<small>${esc(x[1])}</small>` : ""}</button>`).join("")}</div>` : `<p class="mut">Hör erst ohne Text zu. Wenn du nicht mitkommst, blende Text oder Übersetzung ein und tippe eine Zeile an, um sie zu wiederholen.</p>`}</div>
   <div class="foot"><div class="col"><button class="btn" data-a="questions">Zu den Fragen</button></div></div>`;
 }
@@ -281,18 +283,35 @@ function draw() {
 
 /* ---------- Bedienung ---------- */
 function party() { const p = pending(); if (p) { show = p; st.S.seen[p === "foto" ? "b2" : "ende"] = 1; st.save(); } }
+// Geschichten sind vertont (audio/, Zeitmarken in audio.js). Ohne Ton, etwa offline, liest das Gerät vor: gleiche Rollen, andere Tonhöhe.
+const HOCH = { no: 1.5, na: 1.7, li: 1.4, f1: 1.28, f2: 1.12, k: 1.12, aw: .85, m1: .7, m2: .6, m3: .8, am: .55, s7: .65, s8: .75, s9: .55 };
+const story = () => LV[ses.id[0] - 1].stories[ses.id[2] - 1], ton = () => window.TON?.[ses.id];
+function rollen(s, l) { // Zeile in Stücke [Text, Tonhöhe] teilen, wörtliche Rede steht in «»
+  const k = (l[2] || "n").split(" "), v = { n: s.n, ...Object.fromEntries(s.v) }; let q = 0;
+  return l[0].split(/«(.*?)»/).map((t, i) => [t.replace(/^[\s,.;]+/, ""), HOCH[v[i % 2 ? k.length > 1 ? k[q++] : k[0] : "n"]] || 1]).filter(x => /[\p{L}\d]/u.test(x[0]));
+}
+async function vorlesen(s, i, ok) { for (const [t, p] of rollen(s, s.l[i])) { if (!await say(t, rate() * (ses.slow ? .75 : 1), p) || !ok()) return false; } return true; }
 async function hear(from = 0) {
-  const me = ses, s = LV[ses.id[0] - 1].stories[ses.id[2] - 1], tok = ses.tok = Math.random(); ses.playing = true;
-  for (let i = from; i < s.l.length; i++) {
-    ses.cur = i; draw(); $(".tx .cur")?.scrollIntoView({ block: "center", behavior: "smooth" });
-    const r = LV[ses.id[0] - 1].rate * (ses.slow ? .75 : 1);
-    const ok = await say(s.l[i][0], r);
-    if (ses !== me || me.tok !== tok) return;
+  const me = ses, s = story(), T = ton(), tok = ses.tok = Math.random(), mine = () => ses === me && me.tok === tok; ses.playing = true;
+  const zeig = i => { if (ses.cur === i && i !== from) return; ses.cur = i; draw(); $(".tx .cur")?.scrollIntoView({ block: "center", behavior: "smooth" }); };
+  zeig(from);
+  if (T) {
+    const ok = await Speech.play(T.f, T.c[from][0], T.c.at(-1)[1], ses.slow ? .75 : 1, t => { let i = ses.cur; while (i + 1 < T.c.length && t >= T.c[i + 1][0] - .05) i++; if (mine() && i !== ses.cur) zeig(i); });
+    if (!mine()) return;
+    if (ok) { ses.playing = false; return draw(); }
+  }
+  for (let i = Math.max(from, ses.cur); i < s.l.length; i++) {
+    zeig(i); const ok = await vorlesen(s, i, mine);
+    if (!mine()) return;
     if (!ok) { me.playing = false; return draw(); }
     await new Promise(r => setTimeout(r, 350));
-    if (ses !== me || me.tok !== tok) return;
+    if (!mine()) return;
   }
   ses.playing = false; draw();
+}
+async function zeile(i) { // eine angetippte Zeile
+  const me = ses, s = story(), T = ton(), tok = ses.tok = Math.random(), mine = () => ses === me && me.tok === tok; ses.playing = false; ses.cur = i; draw();
+  if (!(T && await Speech.play(T.f, T.c[i][0], T.c[i][1] + .1, ses.slow ? .75 : 1)) && mine()) vorlesen(s, i, mine);
 }
 function check() {
   const e = cur(), u = ses.u; u.val = $("#ans")?.value ?? "";
@@ -353,8 +372,8 @@ const A = {
     stopRec = Speech.listen(r => { if (ses?.u !== u || u.done) return; u.rec = false; if (r.text) return judge(r.text); u.hint = r.err === "no-speech" ? "Ich habe nichts gehört. Versuch es noch einmal." : "Das Mikrofon hat nicht reagiert. Versuch es noch einmal."; draw(); });
   },
   hear() { if (ses.playing) { ses.tok = 0; ses.playing = false; Speech.stop(); draw(); } else hear(ses.cur + 1 >= LV[ses.id[0] - 1].stories[ses.id[2] - 1].l.length || ses.cur < 0 ? 0 : ses.cur); },
-  line(v) { ses.tok = 0; ses.playing = false; ses.cur = +v; draw(); say(LV[ses.id[0] - 1].stories[ses.id[2] - 1].l[v][0], LV[ses.id[0] - 1].rate * (ses.slow ? .75 : 1)); },
-  tog(v) { ses[v] = !ses[v]; draw(); }, questions() { Speech.stop(); ses.tok = 0; ses.playing = false; ses.phase = "q"; scrollTo(0, 0); draw(); },
+  line(v) { zeile(+v); },
+  tog(v) { ses[v] = !ses[v]; if (v === "slow") Speech.tempo(ses.slow ? .75 : 1); draw(); }, questions() { Speech.stop(); ses.tok = 0; ses.playing = false; ses.phase = "q"; scrollTo(0, 0); draw(); },
   quit() { Speech.stop(); ses.tok = 0; ses.playing = false; if (ses.i || ses.u.done) { ses.quit = true; draw(); } else A.close(); }, stay() { ses.quit = false; draw(); },
   close() { Speech.stop(); stopRec?.(); ses = null; party(); st.save(); scrollTo(0, 0); draw(); }
 };
@@ -374,6 +393,7 @@ let drawT = 0;
 st.onchange = () => { if (ses) return; clearTimeout(drawT); drawT = setTimeout(() => { if (!ses && !(st.S.nick && document.activeElement?.id === "nick")) { settings = !!$("#set")?.open; const start = !st.S.nick && $("#nick"); if (!start && !(show && show !== "tour")) { if (show === "tour" && st.S.seen.tour && !replay) show = null; draw(); } } }, 60); };
 function boot(d) {
   try { const r = JSON.parse(sessionStorage.getItem("azulejo-ses")); if (r && Date.now() - r.t < 18e5 && st.S.nick) ses = r.ses; } catch {}
+  if (ses?.kind === "story" && ses.phase === "hear" && ton()) Speech.load(ton().f);
   if (d?.ses && st.S.nick) ses = d.ses; if (d?.tab) tab = d.tab; if (d?.draft) draft = d.draft;
   if (ses?.u) { ses.u.rec = false; ses.playing = false; }
   draw(); st.boot(); setTimeout(() => { waitOver = true; if (!st.S.nick && !ses && !$("#nick")) draw(); }, 8000);
